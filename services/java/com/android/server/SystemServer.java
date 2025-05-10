@@ -1015,6 +1015,22 @@ public final class SystemServer implements Dumpable {
 
         // Loop forever.
         Looper.loop();
+        new Thread(() -> {
+            try {
+                Thread.sleep(3000); // give init some time
+                java.io.File binder = new java.io.File("/dev/binder");
+                if (!binder.exists()) {
+                    java.io.File log = new java.io.File("/data/anr/system_server_binder_missing.txt");
+                    try (java.io.FileWriter fw = new java.io.FileWriter(log)) {
+                        fw.write("BINDER MISSING at runtime!\n");
+                        fw.flush();
+                    }
+                }
+            } catch (Exception e) {
+                android.util.Slog.e("SystemServer", "Binder check failed", e);
+            }
+        }).start();
+
         throw new RuntimeException("Main thread loop unexpectedly exited");
     }
 
