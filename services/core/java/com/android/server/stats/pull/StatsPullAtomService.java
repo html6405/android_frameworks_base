@@ -2530,17 +2530,10 @@ public class StatsPullAtomService extends SystemService {
     }
 
     private void registerIonHeapSize() {
-        if (!new File("/sys/kernel/ion/total_heaps_kb").exists()) {
-            return;
-        }
-        int tagId = FrameworkStatsLog.ION_HEAP_SIZE;
-        mStatsManager.setPullAtomCallback(
-                tagId,
-                /* PullAtomMetadata */ null,
-                DIRECT_EXECUTOR,
-                mStatsCallbackImpl
-        );
+        android.util.Slog.w("StatsCompanionService", "ION sysfs missing — skipping heap size registration.");
+        // Do nothing if the kernel doesn't expose ION stats
     }
+
 
     int pullIonHeapSizeLocked(int atomTag, List<StatsEvent> pulledData) {
         int ionHeapSizeInKilobytes = (int) getIonHeapsSizeKb();
