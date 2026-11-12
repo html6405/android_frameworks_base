@@ -178,22 +178,24 @@ final class DockObserver extends SystemService {
 
         mExtconStateConfigs = loadExtconStateConfigs(context);
 
-        List<ExtconInfo> infos = ExtconInfo.getExtconInfoForTypes(new String[] {
-                ExtconInfo.EXTCON_DOCK
-        });
+        synchronized (mLock) {
+            List<ExtconInfo> infos = ExtconInfo.getExtconInfoForTypes(new String[] {
+                    ExtconInfo.EXTCON_DOCK
+            });
 
-        if (!infos.isEmpty()) {
-            ExtconInfo info = infos.get(0);
-            Slog.i(TAG, "Found extcon info devPath: " + info.getDevicePath()
-                        + ", statePath: " + info.getStatePath());
+            if (!infos.isEmpty()) {
+                ExtconInfo info = infos.get(0);
+                Slog.i(TAG, "Found extcon info devPath: " + info.getDevicePath()
+                            + ", statePath: " + info.getStatePath());
 
-            // set initial status
-            setDockStateFromProviderLocked(ExtconStateProvider.fromFile(info.getStatePath()));
-            mPreviousDockState = mActualDockState;
+                // set initial status
+                setDockStateFromProviderLocked(ExtconStateProvider.fromFile(info.getStatePath()));
+                mPreviousDockState = mActualDockState;
 
-            mExtconUEventObserver.startObserving(info);
-        } else {
-            startLegacyDockObserverLocked();
+                mExtconUEventObserver.startObserving(info);
+            } else {
+                startLegacyDockObserverLocked();
+            }
         }
     }
 
