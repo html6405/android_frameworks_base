@@ -3109,11 +3109,11 @@ public class SettingsProvider extends ContentProvider {
             secureSettings = getSettingsLocked(SETTINGS_TYPE_SECURE, userId);
 
             // Fresh settings databases can already be newer than the v120 migration.
-            // Fill in the resource default without replacing a user's explicit choice.
+            // Fill in missing or null-valued defaults without replacing an explicit choice.
             if (getContext().getResources().getBoolean(
                     com.android.internal.R.bool.config_supportDoubleTapWake)
                     && secureSettings.getSettingLocked(
-                            Settings.Secure.DOUBLE_TAP_TO_WAKE).isNull()) {
+                            Settings.Secure.DOUBLE_TAP_TO_WAKE).getValue() == null) {
                 secureSettings.insertSettingOverrideableByRestoreLocked(
                         Settings.Secure.DOUBLE_TAP_TO_WAKE,
                         getContext().getResources().getBoolean(
