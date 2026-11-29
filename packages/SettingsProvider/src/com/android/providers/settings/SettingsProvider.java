@@ -3106,6 +3106,20 @@ public class SettingsProvider extends ContentProvider {
             // Upgrade the settings to the latest version.
             UpgradeController upgrader = new UpgradeController(userId);
             upgrader.upgradeIfNeededLocked();
+            secureSettings = getSettingsLocked(SETTINGS_TYPE_SECURE, userId);
+
+            // Fresh settings databases can already be newer than the v120 migration.
+            // Fill in missing or null-valued defaults without replacing an explicit choice.
+            if (getContext().getResources().getBoolean(
+                    com.android.internal.R.bool.config_supportDoubleTapWake)
+                    && secureSettings.getSettingLocked(
+                            Settings.Secure.DOUBLE_TAP_TO_WAKE).getValue() == null) {
+                secureSettings.insertSettingOverrideableByRestoreLocked(
+                        Settings.Secure.DOUBLE_TAP_TO_WAKE,
+                        getContext().getResources().getBoolean(
+                                R.bool.def_double_tap_to_wake) ? "1" : "0", null, true,
+                        SettingsState.SYSTEM_PACKAGE_NAME);
+            }
             return true;
         }
 
