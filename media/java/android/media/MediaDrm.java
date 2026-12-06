@@ -290,6 +290,7 @@ public final class MediaDrm implements AutoCloseable {
          * It's easier to create it here than in C++.
          */
         mAppPackageName = ActivityThread.currentOpPackageName();
+        mIsWidevine = WIDEVINE_UUID.equals(uuid);
         native_setup(new WeakReference<MediaDrm>(this),
                 getByteArrayFromUUID(uuid), mAppPackageName);
 
@@ -2237,7 +2238,21 @@ public final class MediaDrm implements AutoCloseable {
      * {@link #PROPERTY_DESCRIPTION}, {@link #PROPERTY_ALGORITHMS}
      */
     @NonNull
-    public native String getPropertyString(@NonNull String propertyName);
+    public String getPropertyString(@NonNull String propertyName) {
+        final String value = native_getPropertyString(propertyName);
+        if (mIsWidevine && PROPERTY_VERSION.equals(propertyName)
+                && "1.0".equals(value)) {
+            // Widevine 1.0 cannot answer session security-level queries. Use the
+            // legacy version family recognized by clients that query MediaCrypto.
+            return "v5.0";
+        }
+        return value;
+    }
+
+    private static final UUID WIDEVINE_UUID =
+            UUID.fromString("edef8ba9-79d6-4ace-a3c8-27dcd51d21ed");
+    private final boolean mIsWidevine;
+    private native String native_getPropertyString(@NonNull String propertyName);
 
     /**
      * Set a MediaDrm String property value, given the property name string

@@ -2167,7 +2167,7 @@ static const JNINativeMethod gMethods[] = {
     { "getOfflineLicenseState", "([B)I",
       (void *)android_media_MediaDrm_getOfflineLicenseState },
 
-    { "getPropertyString", "(Ljava/lang/String;)Ljava/lang/String;",
+    { "native_getPropertyString", "(Ljava/lang/String;)Ljava/lang/String;",
       (void *)android_media_MediaDrm_getPropertyString },
 
     { "getPropertyByteArray", "(Ljava/lang/String;)[B",
