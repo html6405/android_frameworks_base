@@ -5104,6 +5104,7 @@
 
   <java-symbol type="array" name="config_dockExtconStateMapping" />
   <java-symbol type="string" name="config_legacyDockStatePath" />
+  <java-symbol type="integer" name="config_legacyDockDeskState" />
 
   <java-symbol type="string" name="notification_channel_abusive_bg_apps"/>
   <java-symbol type="string" name="notification_title_abusive_bg_apps"/>

@@ -250,6 +250,9 @@ final class DockObserver extends SystemService {
         }
         try {
             int dockState = Integer.parseInt(state.trim());
+            if (dockState == Intent.EXTRA_DOCK_STATE_DESK) {
+                dockState = getContext().getResources().getInteger(R.integer.config_legacyDockDeskState);
+            }
             if (dockState < Intent.EXTRA_DOCK_STATE_UNDOCKED
                     || dockState > Intent.EXTRA_DOCK_STATE_HE_DESK) {
                 throw new NumberFormatException("Unknown dock state: " + state);
