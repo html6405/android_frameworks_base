@@ -6672,6 +6672,8 @@
     <!-- Optional legacy switch state file containing an Intent.EXTRA_DOCK_STATE integer.
          Used only when no dock extcon device exists. -->
     <string name="config_legacyDockStatePath" translatable="false"></string>
+    <!-- Intent dock state used for legacy switch state 1. -->
+    <integer name="config_legacyDockDeskState">1</integer>
 
     <!-- Mapping to select an Intent.EXTRA_DOCK_STATE value from extcon state
          key-value pairs. Each entry is evaluated in order and is of the form:
