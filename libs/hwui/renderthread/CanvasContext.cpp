@@ -580,6 +580,13 @@ void CanvasContext::draw(bool solelyTextureViewUpdates) {
     mIdleDuration = 0;
 
     const auto skippedFrameReason = [&]() -> std::optional<SkippedFrameReason> {
+        // A context teardown or failed surface recreation can leave the native
+        // window alive without a drawable pipeline surface. Keep hardware-buffer
+        // rendering surfaceless, and complete skipped-frame callbacks below.
+        if (!mHardwareBuffer && !mRenderPipeline->isSurfaceReady()) {
+            return SkippedFrameReason::NoOutputTarget;
+        }
+
         if (!Properties::isDrawingEnabled()) {
             return SkippedFrameReason::DrawingOff;
         }
