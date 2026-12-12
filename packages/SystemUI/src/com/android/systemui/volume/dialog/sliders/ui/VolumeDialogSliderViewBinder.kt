@@ -16,6 +16,7 @@
 
 package com.android.systemui.volume.dialog.sliders.ui
 
+import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.DragInteraction
@@ -28,10 +29,14 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,6 +56,7 @@ import com.android.systemui.volume.ui.compose.slider.Haptics
 import com.android.systemui.volume.ui.compose.slider.Slider
 import com.android.systemui.volume.ui.compose.slider.SliderIcon
 import javax.inject.Inject
+import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
@@ -100,6 +106,13 @@ private fun VolumeDialogSlider(
     val collectedSliderStateModel by viewModel.state.collectAsStateWithLifecycle(null)
     val sliderStateModel = collectedSliderStateModel ?: return
     val interactionSource = remember { MutableInteractionSource() }
+    val resources = LocalContext.current.resources
+    val view = LocalView.current
+    val useShortHaptics = resources.getBoolean(R.bool.config_volumeKeysUseKeyboardHaptics)
+    var lastTouchedLevel by remember { mutableIntStateOf(-1) }
+    val hapticIntensity =
+        resources.getInteger(R.integer.config_volumeHapticIntensityPercent)
+            .coerceIn(0, 100)
 
     LaunchedEffect(interactionSource) {
         interactionSource.interactions.collect {
@@ -115,6 +128,15 @@ private fun VolumeDialogSlider(
         value = sliderStateModel.value,
         valueRange = sliderStateModel.valueRange,
         onValueChanged = { value ->
+            if (useShortHaptics && hapticIntensity > 0) {
+                val level = value.roundToInt()
+                val oldLevel = lastTouchedLevel.takeIf { it >= 0 }
+                    ?: sliderStateModel.value.roundToInt()
+                if (level != oldLevel) {
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                }
+                lastTouchedLevel = level
+            }
             overscrollViewModel.setSlider(
                 value = value,
                 min = sliderStateModel.valueRange.start,
@@ -122,24 +144,36 @@ private fun VolumeDialogSlider(
             )
             viewModel.setStreamVolume(value, true)
         },
-        onValueChangeFinished = { viewModel.onSliderChangeFinished(it) },
+        onValueChangeFinished = {
+            lastTouchedLevel = -1
+            viewModel.onSliderChangeFinished(it)
+        },
         isEnabled = !sliderStateModel.isDisabled,
         isReverseDirection = true,
         isVertical = isVolumeDialogVertical,
         colors = colors,
         interactionSource = interactionSource,
         haptics =
-            Haptics.Enabled(
-                hapticsViewModelFactory = hapticsViewModelFactory,
-                hapticConfigs =
-                    VolumeHapticsConfigsProvider.continuousConfigs(SliderHapticFeedbackFilter()),
-                orientation =
-                    if (isVolumeDialogVertical) {
-                        Orientation.Vertical
-                    } else {
-                        Orientation.Horizontal
-                    },
-            ),
+            if (hapticIntensity == 0 || useShortHaptics) {
+                Haptics.Disabled
+            } else {
+                val configs =
+                    VolumeHapticsConfigsProvider.continuousConfigs(
+                        SliderHapticFeedbackFilter()
+                    )
+                Haptics.Enabled(
+                    hapticsViewModelFactory = hapticsViewModelFactory,
+                    hapticConfigs =
+                        configs.copy(
+                            hapticFeedbackConfig =
+                                configs.hapticFeedbackConfig.withIntensityScale(
+                                    hapticIntensity / 100f
+                                )
+                        ),
+                    orientation =
+                        if (isVolumeDialogVertical) Orientation.Vertical else Orientation.Horizontal,
+                )
+            },
         stepDistance = 1f,
         track = { sliderState ->
             SliderTrack(

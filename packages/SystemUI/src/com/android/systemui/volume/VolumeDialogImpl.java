@@ -82,6 +82,7 @@ import android.util.Slog;
 import android.util.SparseBooleanArray;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.View.AccessibilityDelegate;
@@ -940,7 +941,12 @@ public class VolumeDialogImpl implements VolumeDialog, Dumpable,
     }
 
     private void addSliderHapticsToRow(VolumeRow row) {
-        row.createPlugin(row.slider, mVibratorHelper, mMSDLPlayer, mSystemClock);
+        final int intensity = mContext.getResources().getInteger(
+                R.integer.config_volumeHapticIntensityPercent);
+        if (intensity <= 0 || mContext.getResources().getBoolean(
+                R.bool.config_volumeKeysUseKeyboardHaptics)) return;
+        row.createPlugin(row.slider, mVibratorHelper, mMSDLPlayer, mSystemClock,
+                Math.min(intensity, 100) / 100f);
         HapticSliderViewBinder.bind(row.slider, row.mHapticPlugin);
     }
 
@@ -2626,6 +2632,12 @@ public class VolumeDialogImpl implements VolumeDialog, Dumpable,
             if (mRow.ss.level != userLevel || mRow.ss.muted && userLevel > 0) {
                 mRow.userAttempt = SystemClock.uptimeMillis();
                 if (mRow.requestedLevel != userLevel) {
+                    if (seekBar.getResources().getBoolean(
+                            R.bool.config_volumeKeysUseKeyboardHaptics)
+                            && seekBar.getResources().getInteger(
+                                    R.integer.config_volumeHapticIntensityPercent) > 0) {
+                        seekBar.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    }
                     mController.setActiveStream(mRow.stream, false);
                     mController.setStreamVolume(mRow.stream, userLevel, false);
                     mRow.requestedLevel = userLevel;
@@ -2701,7 +2713,8 @@ public class VolumeDialogImpl implements VolumeDialog, Dumpable,
                 /* lowerBookendScale= */ 0.05f,
                 /* exponent= */ 1f / 0.89f,
                 /* sliderStepSize = */ 0f,
-                /* filter =*/new SliderHapticFeedbackFilter());
+                /* filter =*/new SliderHapticFeedbackFilter(),
+                /* intensityScale= */ 1f);
         private static final SeekableSliderTrackerConfig sSliderTrackerConfig =
                 new SeekableSliderTrackerConfig(
                         /* waitTimeMillis= */100,
@@ -2746,7 +2759,7 @@ public class VolumeDialogImpl implements VolumeDialog, Dumpable,
                 SeekBar seekBar,
                 VibratorHelper vibratorHelper,
                 MSDLPlayer msdlPlayer,
-                com.android.systemui.util.time.SystemClock systemClock) {
+                com.android.systemui.util.time.SystemClock systemClock, float intensityScale) {
             if (mHapticPlugin != null) return;
 
             mHapticPlugin = new HapticSliderPlugin(
@@ -2754,7 +2767,7 @@ public class VolumeDialogImpl implements VolumeDialog, Dumpable,
                 msdlPlayer,
                 systemClock,
                 new HapticSlider.SeekBar(seekBar),
-                sSliderHapticFeedbackConfig,
+                sSliderHapticFeedbackConfig.withIntensityScale(intensityScale),
                 sSliderTrackerConfig);
         }
 
@@ -2786,7 +2799,8 @@ public class VolumeDialogImpl implements VolumeDialog, Dumpable,
          *   if mHapticPlugin is null
          */
         boolean deliverOnProgressChangedHaptics(boolean fromUser, int progress) {
-            if (mHapticPlugin == null) return false;
+            if (mHapticPlugin == null || (!fromUser && slider.getResources().getBoolean(
+                    R.bool.config_volumeKeysUseKeyboardHaptics))) return false;
 
             mHapticPlugin.onProgressChanged(progress, fromUser);
             if (!fromUser) {

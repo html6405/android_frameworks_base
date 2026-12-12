@@ -1186,4 +1186,9 @@
 
     <!-- Indicates whether the tapping to open qs panel is supported -->
     <bool name="config_statusBarTapToExpandShade">false</bool>
+    <!-- Volume slider and volume-key haptic strength as a percentage (0 disables it). -->
+    <integer name="config_volumeHapticIntensityPercent">100</integer>
+
+    <!-- Use the keyboard tap effect for hardware volume steps. -->
+    <bool name="config_volumeKeysUseKeyboardHaptics">false</bool>
 </resources>

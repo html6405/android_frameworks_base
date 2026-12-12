@@ -51,4 +51,8 @@ data class SliderHapticFeedbackConfig(
     @FloatRange(from = 0.0) val sliderStepSize: Float = 0f,
     /** A filter that determines values for which haptics are triggered */
     val filter: SliderHapticFeedbackFilter = SliderHapticFeedbackFilter(),
-)
+    /** Multiplier applied to the final vibration scales. */
+    @FloatRange(from = 0.0, to = 1.0) val intensityScale: Float = 1f,
+) {
+    fun withIntensityScale(scale: Float): SliderHapticFeedbackConfig = copy(intensityScale = scale)
+}

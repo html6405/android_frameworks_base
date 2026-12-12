@@ -42,13 +42,16 @@ import android.os.HandlerExecutor;
 import android.os.Looper;
 import android.os.Message;
 import android.os.RemoteException;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.provider.Settings;
 import android.service.notification.Condition;
 import android.service.notification.ZenModeConfig;
 import android.util.ArrayMap;
 import android.util.Log;
 import android.util.Slog;
+import android.view.HapticFeedbackConstants;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.CaptioningManager;
 
@@ -576,7 +579,18 @@ public class VolumeDialogControllerImpl implements VolumeDialogController, Dumpa
         }
         if (changed && fromKey) {
             Events.writeEvent(Events.EVENT_KEY, stream, lastAudibleStreamVolume);
-            mCallbacks.onVolumeChangedFromKey();
+        }
+        if (fromKey) {
+            if (mContext.getResources().getBoolean(R.bool.config_volumeKeysUseKeyboardHaptics)) {
+                // A volume broadcast can refresh the cached level before the key callback.
+                if (sendChanges && mHasVibrator) {
+                    mContext.getSystemService(Vibrator.class).performHapticFeedback(
+                            HapticFeedbackConstants.KEYBOARD_TAP,
+                            VibrationAttributes.USAGE_IME_FEEDBACK, "Volume key", 0, 0);
+                }
+            } else if (changed) {
+                mCallbacks.onVolumeChangedFromKey();
+            }
         }
         return changed;
     }

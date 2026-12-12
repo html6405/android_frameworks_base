@@ -103,7 +103,7 @@ class SliderHapticFeedbackProvider(
             )
         val bookendScaleRange = config.upperBookendScale - config.lowerBookendScale
         val bookendsHitScale = bookendScaleRange * velocityInterpolated + config.lowerBookendScale
-        return bookendsHitScale.pow(config.exponent)
+        return bookendsHitScale.pow(config.exponent) * config.intensityScale
     }
 
     /**
@@ -208,7 +208,7 @@ class SliderHapticFeedbackProvider(
 
         // Total scale
         val scale = positionBasedScale + velocityBasedScale
-        return scale.pow(config.exponent)
+        return scale.pow(config.exponent) * config.intensityScale
     }
 
     override fun onHandleAcquiredByTouch() {}

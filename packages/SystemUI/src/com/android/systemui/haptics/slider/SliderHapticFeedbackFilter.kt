@@ -26,4 +26,5 @@ package com.android.systemui.haptics.slider
 data class SliderHapticFeedbackFilter(
     var vibrateOnUpperBookend: Boolean = true,
     var vibrateOnLowerBookend: Boolean = true,
+    val vibrateOnProgrammaticChanges: Boolean = true,
 )

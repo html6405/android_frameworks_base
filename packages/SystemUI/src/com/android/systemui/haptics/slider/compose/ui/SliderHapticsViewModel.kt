@@ -135,6 +135,7 @@ constructor(
         val normalized = value.normalize()
         when (currentSliderEventType) {
             SliderEventType.NOTHING -> {
+                if (!sliderHapticFeedbackConfig.filter.vibrateOnProgrammaticChanges) return
                 currentSliderEventType = SliderEventType.STARTED_TRACKING_PROGRAM
                 startingProgress = normalized
                 sliderStateProducer.resetWithProgress(normalized)
