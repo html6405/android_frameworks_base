@@ -380,6 +380,7 @@ public final class PowerManagerService extends SystemService
     private float mKeyboardBrightness;
 
     private boolean mButtonLightOnKeypressOnly;
+    private boolean mForceNavigationBar;
 
     @Nullable
     private WindowManagerInternal mWindowManagerInternal;
@@ -1611,6 +1612,9 @@ public final class PowerManagerService extends SystemService
         resolver.registerContentObserver(LineageSettings.Global.getUriFor(
                 LineageSettings.Global.WAKE_WHEN_PLUGGED_OR_UNPLUGGED),
                 false, mSettingsObserver, UserHandle.USER_ALL);
+        resolver.registerContentObserver(LineageSettings.System.getUriFor(
+                LineageSettings.System.FORCE_SHOW_NAVBAR),
+                false, mSettingsObserver, UserHandle.USER_ALL);
         resolver.registerContentObserver(LineageSettings.Secure.getUriFor(
                 LineageSettings.Secure.BUTTON_BRIGHTNESS),
                 false, mSettingsObserver, UserHandle.USER_ALL);
@@ -1757,6 +1761,8 @@ public final class PowerManagerService extends SystemService
                 LineageSettings.System.PROXIMITY_ON_WAKE,
                 mProximityWakeEnabledByDefaultConfig ? 1 : 0, UserHandle.USER_CURRENT) == 1;
 
+        mForceNavigationBar = LineageSettings.System.getIntForUser(resolver,
+                LineageSettings.System.FORCE_SHOW_NAVBAR, 0, UserHandle.USER_CURRENT) != 0;
         mButtonTimeout = LineageSettings.Secure.getIntForUser(resolver,
                 LineageSettings.Secure.BUTTON_BACKLIGHT_TIMEOUT,
                 DEFAULT_BUTTON_ON_DURATION, UserHandle.USER_CURRENT);
@@ -3334,7 +3340,11 @@ public final class PowerManagerService extends SystemService
                                 final long lastButtonActivityTimeout = mButtonTimeout +
                                         powerGroup.getLastButtonActivityTimeLocked();
 
-                                if (mButtonTimeout != 0 && now > lastButtonActivityTimeout) {
+                                if (mForceNavigationBar) {
+                                    mButtonsLight.setBrightness(BRIGHTNESS_OFF_FLOAT);
+                                    powerGroup.setButtonOnLocked(false);
+                                    powerGroup.setButtonPressedLocked(false);
+                                } else if (mButtonTimeout != 0 && now > lastButtonActivityTimeout) {
                                     mButtonsLight.setBrightness(BRIGHTNESS_OFF_FLOAT);
                                     powerGroup.setButtonOnLocked(false);
                                 } else {
