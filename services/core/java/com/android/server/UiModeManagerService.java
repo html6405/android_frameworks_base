@@ -188,6 +188,7 @@ final class UiModeManagerService extends SystemService {
     private boolean mEnableCarDockLaunch = true;
     // flag set by resource, whether to lock UI mode to the default one or not.
     private boolean mUiModeLocked = false;
+    private boolean mDeskDockChangesUiMode;
     // flag set by resource, whether to night mode change for normal all or not.
     private boolean mNightModeLocked = false;
 
@@ -503,6 +504,8 @@ final class UiModeManagerService extends SystemService {
         mEnableCarDockLaunch = res.getBoolean(
                 com.android.internal.R.bool.config_enableCarDockHomeLaunch);
         mUiModeLocked = res.getBoolean(com.android.internal.R.bool.config_lockUiMode);
+        mDeskDockChangesUiMode = res.getBoolean(
+                com.android.internal.R.bool.config_deskDockChangesUiMode);
         mNightModeLocked = res.getBoolean(com.android.internal.R.bool.config_lockDayNightMode);
         final PackageManager pm = context.getPackageManager();
         mTelevision = pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
@@ -1673,7 +1676,7 @@ final class UiModeManagerService extends SystemService {
             uiMode = Configuration.UI_MODE_TYPE_WATCH;
         } else if (mCarModeEnabled) {
             uiMode = Configuration.UI_MODE_TYPE_CAR;
-        } else if (isDeskDockState(mDockState)) {
+        } else if (mDeskDockChangesUiMode && isDeskDockState(mDockState)) {
             uiMode = Configuration.UI_MODE_TYPE_DESK;
         } else if (mVrHeadset) {
             uiMode = Configuration.UI_MODE_TYPE_VR_HEADSET;
