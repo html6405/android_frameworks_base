@@ -21,6 +21,7 @@ import static com.android.systemui.shared.recents.utilities.Utilities.isLargeScr
 import static com.android.wm.shell.Flags.enableTaskbarOnPhones;
 
 import android.content.Context;
+import android.database.ContentObserver;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.hardware.devicestate.DeviceStateManager;
@@ -28,6 +29,8 @@ import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.os.RemoteException;
 import android.os.Trace;
+import android.os.SystemProperties;
+import android.os.UserHandle;
 import android.util.Log;
 import android.util.SparseArray;
 import android.util.SparseBooleanArray;
@@ -70,6 +73,8 @@ import com.android.wm.shell.pip.Pip;
 import dalvik.annotation.optimization.NeverCompile;
 
 import kotlinx.coroutines.CoroutineDispatcher;
+
+import lineageos.providers.LineageSettings;
 
 import java.io.PrintWriter;
 import java.util.Optional;
@@ -163,6 +168,14 @@ public class NavigationBarControllerImpl implements
         mIsLargeScreen = isLargeScreen(mContext);
         mIsPhone = determineIfPhone(mContext, deviceStateManager);
         dumpManager.registerDumpable(this);
+        mContext.getContentResolver().registerContentObserver(
+                LineageSettings.System.getUriFor(LineageSettings.System.FORCE_SHOW_NAVBAR),
+                false, new ContentObserver(null) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        mExecutor.execute(() -> updateRuntimeNavigationBar());
+                    }
+                }, UserHandle.USER_ALL);
     }
 
     private boolean determineIfPhone(Context context, DeviceStateManager deviceStateManager) {
@@ -203,6 +216,8 @@ public class NavigationBarControllerImpl implements
 
     @Override
     public void onNavigationModeChanged(int mode) {
+        // NavigationModeController notifies on user switch even if the mode is unchanged.
+        mExecutor.execute(() -> updateRuntimeNavigationBar());
         if (mNavMode == mode) {
             return;
         }
@@ -241,7 +256,36 @@ public class NavigationBarControllerImpl implements
      * Updates the cache {@link #mHasNavBarOrTaskbar} for the given displayId by querying
      * {@link IWindowManager#hasNavigationBar(int)}.
      */
+    private boolean defaultDisplayHasNavigationBar() {
+        if (LineageSettings.System.getIntForUser(mContext.getContentResolver(),
+                LineageSettings.System.FORCE_SHOW_NAVBAR, 0, UserHandle.USER_CURRENT) == 1) {
+            return true;
+        }
+        final String override = SystemProperties.get("qemu.hw.mainkeys");
+        if ("1".equals(override)) return false;
+        if ("0".equals(override)) return true;
+        return mContext.getResources().getBoolean(R.bool.config_showNavigationBar);
+    }
+
+    private void updateRuntimeNavigationBar() {
+        final int displayId = mDisplayTracker.getDefaultDisplayId();
+        final boolean enabled = defaultDisplayHasNavigationBar();
+        mHasNavBarOrTaskbar.put(displayId, enabled);
+        if (!enabled) {
+            mTaskbarDelegate.destroy();
+            removeNavigationBar(displayId);
+        } else {
+            updateNavbarForTaskbar();
+        }
+    }
+
     private boolean updateHasNavBarForDisplay(int displayId) {
+        // Do not race the server's independent setting observer or retain its stale cache.
+        if (displayId == mDisplayTracker.getDefaultDisplayId()) {
+            final boolean enabled = defaultDisplayHasNavigationBar();
+            mHasNavBarOrTaskbar.put(displayId, enabled);
+            return enabled;
+        }
         final IWindowManager wms = WindowManagerGlobal.getWindowManagerService();
 
         try {

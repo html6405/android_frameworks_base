@@ -153,6 +153,7 @@ android_library {
         "PlatformAnimationLib",
         "WindowManager-Shell-lite-proto",
         "WindowManager-Shell-proto",
+        "org.lineageos.platform.internal",
         "WindowManager-Shell-shared",
         "am_flags_lib",
         "androidx-constraintlayout_constraintlayout",

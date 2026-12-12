@@ -86,6 +86,7 @@ import android.app.LoadedApk;
 import android.app.ResourcesManager;
 import android.app.WindowConfiguration;
 import android.content.Context;
+import android.database.ContentObserver;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.content.res.Resources;
@@ -148,6 +149,8 @@ import com.android.server.policy.WindowManagerPolicy.WindowManagerFuncs;
 import com.android.server.statusbar.StatusBarManagerInternal;
 import com.android.server.wallpaper.WallpaperManagerInternal;
 import com.android.wm.shell.Flags;
+
+import lineageos.providers.LineageSettings;
 
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -415,6 +418,8 @@ public class DisplayPolicy {
 
     private final ForceShowNavBarSettingsObserver mForceShowNavBarSettingsObserver;
     private boolean mForceShowNavigationBarEnabled;
+    private final ContentObserver mRuntimeNavigationBarObserver;
+    private volatile boolean mForceNavigationBar;
 
     private class PolicyHandler extends Handler {
 
@@ -762,6 +767,43 @@ public class DisplayPolicy {
         mForceShowNavBarSettingsObserver.setOnChangeRunnable(this::updateForceShowNavBarSettings);
         mForceShowNavigationBarEnabled = mForceShowNavBarSettingsObserver.isEnabled();
         mHandler.post(mForceShowNavBarSettingsObserver::register);
+
+        if (mDisplayContent.isDefaultDisplay) {
+            mForceNavigationBar = isRuntimeNavigationBarEnabled();
+            mRuntimeNavigationBarObserver = new ContentObserver(mHandler) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    updateRuntimeNavigationBar();
+                }
+            };
+            mHandler.post(() -> {
+                mContext.getContentResolver().registerContentObserver(
+                        LineageSettings.System.getUriFor(LineageSettings.System.FORCE_SHOW_NAVBAR),
+                        false, mRuntimeNavigationBarObserver, UserHandle.USER_ALL);
+                updateRuntimeNavigationBar();
+            });
+        } else {
+            mRuntimeNavigationBarObserver = null;
+        }
+    }
+
+    private boolean isRuntimeNavigationBarEnabled() {
+        return LineageSettings.System.getIntForUser(mContext.getContentResolver(),
+                LineageSettings.System.FORCE_SHOW_NAVBAR, 0, UserHandle.USER_CURRENT) == 1;
+    }
+
+    private void updateRuntimeNavigationBar() {
+        if (!mDisplayContent.isDefaultDisplay) return;
+        synchronized (mLock) {
+            final boolean enabled = isRuntimeNavigationBarEnabled();
+            if (mForceNavigationBar == enabled) return;
+            mForceNavigationBar = enabled;
+            mDisplayContent.reconfigureDisplayLocked();
+            mDisplayContent.setLayoutNeeded();
+            mService.mWindowPlacerLocked.requestTraversal();
+        }
+        // Refresh resource-dependent navigation insets without a new Binder API.
+        mService.onOverlayChanged();
     }
 
     private void updateForceShowNavBarSettings() {
@@ -829,7 +871,7 @@ public class DisplayPolicy {
     }
 
     public boolean hasNavigationBar() {
-        return mHasNavigationBar;
+        return mHasNavigationBar || mForceNavigationBar;
     }
 
     void updateHasNavigationBarIfNeeded() {
@@ -849,7 +891,7 @@ public class DisplayPolicy {
     }
 
     boolean hasSideGestures() {
-        return mHasNavigationBar && (mLeftGestureInset > 0 || mRightGestureInset > 0);
+        return hasNavigationBar() && (mLeftGestureInset > 0 || mRightGestureInset > 0);
     }
 
     public boolean navigationBarCanMove() {
@@ -1896,6 +1938,7 @@ public class DisplayPolicy {
     public void switchUser() {
         updateCurrentUserResources();
         updateForceShowNavBarSettings();
+        updateRuntimeNavigationBar();
     }
 
     /**
@@ -3325,6 +3368,10 @@ public class DisplayPolicy {
         mDisplayContent.mTransitionController.unregisterLegacyListener(mAppTransitionListener);
         mHandler.post(mGestureNavigationSettingsObserver::unregister);
         mHandler.post(mForceShowNavBarSettingsObserver::unregister);
+        if (mRuntimeNavigationBarObserver != null) {
+            mHandler.post(() -> mContext.getContentResolver()
+                    .unregisterContentObserver(mRuntimeNavigationBarObserver));
+        }
         if (mService.mPointerLocationEnabled) {
             setPointerLocationEnabled(false);
         }
