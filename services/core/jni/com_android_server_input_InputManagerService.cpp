@@ -314,7 +314,8 @@ protected:
     virtual ~NativeInputManager();
 
 public:
-    NativeInputManager(jobject serviceObj, const sp<Looper>& looper);
+    NativeInputManager(jobject serviceObj, const sp<Looper>& looper,
+                       bool showDefaultStylusHoverSpot);
 
     inline sp<InputManagerInterface> getInputManager() const { return mInputManager; }
 
@@ -465,6 +466,7 @@ private:
 
     jobject mServiceObj;
     sp<Looper> mLooper;
+    const bool mShowDefaultStylusHoverSpot;
 
     std::mutex mLock;
     struct Locked {
@@ -584,8 +586,9 @@ private:
     static inline JNIEnv* jniEnv() { return AndroidRuntime::getJNIEnv(); }
 };
 
-NativeInputManager::NativeInputManager(jobject serviceObj, const sp<Looper>& looper)
-      : mLooper(looper) {
+NativeInputManager::NativeInputManager(jobject serviceObj, const sp<Looper>& looper,
+                                       bool showDefaultStylusHoverSpot)
+      : mLooper(looper), mShowDefaultStylusHoverSpot(showDefaultStylusHoverSpot) {
     JNIEnv* env = jniEnv();
 
     mServiceObj = env->NewGlobalRef(serviceObj);
@@ -2156,8 +2159,8 @@ PointerIconStyle NativeInputManager::getDefaultPointerIconId() {
 }
 
 PointerIconStyle NativeInputManager::getDefaultStylusIconId() {
-    // Use the empty icon as the default pointer icon for a hovering stylus.
-    return PointerIconStyle::TYPE_NULL;
+    return mShowDefaultStylusHoverSpot ? PointerIconStyle::TYPE_SPOT_HOVER
+                                      : PointerIconStyle::TYPE_NULL;
 }
 
 PointerIconStyle NativeInputManager::getCustomPointerIconId() {
@@ -2229,7 +2232,7 @@ static NativeInputManager* getNativeInputManager(JNIEnv* env, jobject clazz) {
 }
 
 static jlong nativeInit(JNIEnv* env, jclass /* clazz */, jobject serviceObj,
-                        jobject messageQueueObj) {
+                        jobject messageQueueObj, jboolean showDefaultStylusHoverSpot) {
     sp<MessageQueue> messageQueue = android_os_MessageQueue_getMessageQueue(env, messageQueueObj);
     if (messageQueue == nullptr) {
         jniThrowRuntimeException(env, "MessageQueue is not initialized.");
@@ -2241,7 +2244,8 @@ static jlong nativeInit(JNIEnv* env, jclass /* clazz */, jobject serviceObj,
     std::call_once(nativeInitialize, [&]() {
         // Create the NativeInputManager, which should not be destroyed or deallocated for the
         // lifetime of the process.
-        im = new NativeInputManager(serviceObj, messageQueue->getLooper());
+        im = new NativeInputManager(serviceObj, messageQueue->getLooper(),
+                                    showDefaultStylusHoverSpot);
     });
     LOG_ALWAYS_FATAL_IF(im == nullptr, "NativeInputManager was already initialized.");
     return reinterpret_cast<jlong>(im);
@@ -3378,7 +3382,7 @@ static const JNINativeMethod gInputManagerMethods[] = {
         /* name, signature, funcPtr */
         {"init",
          "(Lcom/android/server/input/InputManagerService;Landroid/os/"
-         "MessageQueue;)J",
+         "MessageQueue;Z)J",
          (void*)nativeInit},
         {"start", "()V", (void*)nativeStart},
         {"setDisplayViewports", "([Landroid/hardware/display/DisplayViewport;)V",

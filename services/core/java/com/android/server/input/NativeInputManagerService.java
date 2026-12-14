@@ -360,11 +360,13 @@ interface NativeInputManagerService {
         @SuppressWarnings({"unused", "FieldCanBeLocal"})
         private final long mPtr;
 
-        NativeImpl(InputManagerService service, MessageQueue messageQueue) {
-            mPtr = init(service, messageQueue);
+        NativeImpl(InputManagerService service, MessageQueue messageQueue,
+                boolean showDefaultStylusHoverSpot) {
+            mPtr = init(service, messageQueue, showDefaultStylusHoverSpot);
         }
 
-        private native long init(InputManagerService service, MessageQueue messageQueue);
+        private native long init(InputManagerService service, MessageQueue messageQueue,
+                boolean showDefaultStylusHoverSpot);
 
         @Override
         public native void start();

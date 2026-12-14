@@ -530,7 +530,8 @@ public class InputManagerService extends IInputManager.Stub
         }
 
         NativeInputManagerService getNativeService(InputManagerService service) {
-            return new NativeInputManagerService.NativeImpl(service, mLooper.getQueue());
+            return new NativeInputManagerService.NativeImpl(service, mLooper.getQueue(),
+                    mContext.getResources().getBoolean(R.bool.config_showDefaultStylusHoverSpot));
         }
 
         void registerLocalService(InputManagerInternal localService) {

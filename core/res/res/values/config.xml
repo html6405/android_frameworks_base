@@ -7156,6 +7156,9 @@
      If set, a pointer icon will be shown over the location of a stylus pointer.-->
     <bool name="config_enableStylusPointerIcon">true</bool>
 
+    <!-- Show a spot when a hovering stylus has no app-specified icon. -->
+    <bool name="config_showDefaultStylusHoverSpot">false</bool>
+
     <!-- Determines whether SafetyCenter feature is enabled. -->
     <bool name="config_enableSafetyCenter">true</bool>
 

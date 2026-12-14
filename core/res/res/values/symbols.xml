@@ -5425,6 +5425,7 @@
   <java-symbol type="string" name="config_supervisedUserCreationPackage"/>
 
   <java-symbol type="bool" name="config_enableStylusPointerIcon" />
+  <java-symbol type="bool" name="config_showDefaultStylusHoverSpot" />
 
   <java-symbol type="bool" name="config_enableSafetyCenter" />
 
