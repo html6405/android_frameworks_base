@@ -5380,4 +5380,5 @@
   <java-symbol type="string" name="config_defaultContextualSearchKey" />
   <java-symbol type="string" name="config_defaultContextualSearchEnabled" />
   <java-symbol type="string" name="config_defaultContextualSearchLegacyEnabled" />
+  <java-symbol type="bool" name="config_enableAnalogDockCallRoute" />
 </resources>
