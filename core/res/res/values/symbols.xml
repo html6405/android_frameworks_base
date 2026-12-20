@@ -6352,4 +6352,5 @@
 
   <!-- Action for opening trusted location settings page -->
   <java-symbol type="string" name="trusted_location_settings_action" />
+    <java-symbol type="bool" name="config_enableAnalogDockCallRoute" />
 </resources>

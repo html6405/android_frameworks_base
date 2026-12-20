@@ -3007,6 +3007,26 @@ public class AudioService extends IAudioService.Stub
                 ? AudioSystem.FORCE_ANALOG_DOCK : AudioSystem.FORCE_DIGITAL_DOCK;
     }
 
+    private void updateLegacyAnalogDockConnection(int dockState) {
+        if (!usesDynamicLegacyAnalogDock()) {
+            return;
+        }
+        final boolean wasConnected = mDockState == Intent.EXTRA_DOCK_STATE_LE_DESK;
+        final boolean connected = dockState == Intent.EXTRA_DOCK_STATE_LE_DESK;
+        if (wasConnected != connected) {
+            mDeviceBroker.setWiredDeviceConnectionState(
+                    new AudioDeviceAttributes(AudioSystem.DEVICE_OUT_ANLG_DOCK_HEADSET, ""),
+                    connected ? CONNECTION_STATE_CONNECTED : CONNECTION_STATE_DISCONNECTED,
+                    "ACTION_DOCK_EVENT");
+        }
+    }
+
+    private boolean usesDynamicLegacyAnalogDock() {
+        // Opted-in products declare the analog dock as a removable audio endpoint.
+        return mContext.getResources().getBoolean(
+                com.android.internal.R.bool.config_enableAnalogDockCallRoute);
+    }
+
     private void readDockAudioSettings(ContentResolver cr)
     {
         mDockAudioMediaEnabled = mSettings.getGlobalInt(
@@ -7652,7 +7672,13 @@ public class AudioService extends IAudioService.Stub
                 Log.w(TAG, "setCommunicationDevice: invalid portID " + portId);
                 return false;
             }
-            if (!AudioDeviceBroker.isValidCommunicationDevice(device)) {
+            boolean privilegedAnalogDock = device.isSink()
+                    && device.getType() == AudioDeviceInfo.TYPE_DOCK_ANALOG
+                    && usesDynamicLegacyAnalogDock()
+                    && mContext.checkCallingOrSelfPermission(
+                            android.Manifest.permission.MODIFY_PHONE_STATE)
+                            == PackageManager.PERMISSION_GRANTED;
+            if (!privilegedAnalogDock && !AudioDeviceBroker.isValidCommunicationDevice(device)) {
                 if (!device.isSink()) {
                     throw new IllegalArgumentException("device must have sink role");
                 } else {
@@ -11548,6 +11574,7 @@ public class AudioService extends IAudioService.Stub
                 }
                 // Analog docks obey the user's dock audio setting. Refresh the force
                 // when entering or leaving one, as well as when that setting changes.
+                updateLegacyAnalogDockConnection(dockState);
                 mDockState = dockState;
                 if (dockState == Intent.EXTRA_DOCK_STATE_LE_DESK) {
                     config = getDockAudioForceUse(mDockState, mDockAudioMediaEnabled);

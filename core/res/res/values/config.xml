@@ -7773,4 +7773,6 @@
         It can only contain non-AOSP permissions outside of the android.*
         and com.android.* namespace. -->
     <string-array name="config_watchFacePermissions" translatable="false"/>
+    <!-- Allow the system Dialer to manually route calls to the analog dock. -->
+    <bool name="config_enableAnalogDockCallRoute">false</bool>
 </resources>
