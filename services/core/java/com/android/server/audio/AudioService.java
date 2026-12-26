@@ -2217,7 +2217,7 @@ public class AudioService extends IAudioService.Stub
         // Restore setParameters and other queued setters.
         mRestorableParameters.restoreAll();
 
-        final int forDock = getDockAudioForceUse(mDockState, mDockAudioMediaEnabled);
+        final int forDock = getCurrentDockAudioForceUse();
         mDeviceBroker.setForceUse_Async(AudioSystem.FOR_DOCK, forDock, "onAudioServerDied");
 
         synchronized (mSurroundLock) {
@@ -3011,14 +3011,24 @@ public class AudioService extends IAudioService.Stub
         if (!usesDynamicLegacyAnalogDock()) {
             return;
         }
-        final boolean wasConnected = mDockState == Intent.EXTRA_DOCK_STATE_LE_DESK;
-        final boolean connected = dockState == Intent.EXTRA_DOCK_STATE_LE_DESK;
+        final boolean wasConnected = isLegacyAnalogDeskDock(mDockState);
+        final boolean connected = isLegacyAnalogDeskDock(dockState);
         if (wasConnected != connected) {
             mDeviceBroker.setWiredDeviceConnectionState(
                     new AudioDeviceAttributes(AudioSystem.DEVICE_OUT_ANLG_DOCK_HEADSET, ""),
                     connected ? CONNECTION_STATE_CONNECTED : CONNECTION_STATE_DISCONNECTED,
                     "ACTION_DOCK_EVENT");
         }
+    }
+
+    private boolean isLegacyAnalogDeskDock(int dockState) {
+        return dockState == Intent.EXTRA_DOCK_STATE_LE_DESK
+                || (dockState == Intent.EXTRA_DOCK_STATE_DESK && usesDynamicLegacyAnalogDock());
+    }
+
+    private int getCurrentDockAudioForceUse() {
+        return getDockAudioForceUse(isLegacyAnalogDeskDock(mDockState)
+                ? Intent.EXTRA_DOCK_STATE_LE_DESK : mDockState, mDockAudioMediaEnabled);
     }
 
     private boolean usesDynamicLegacyAnalogDock() {
@@ -3036,7 +3046,7 @@ public class AudioService extends IAudioService.Stub
                 MSG_SET_FORCE_USE,
                 SENDMSG_QUEUE,
                 AudioSystem.FOR_DOCK,
-                getDockAudioForceUse(mDockState, mDockAudioMediaEnabled),
+                getCurrentDockAudioForceUse(),
                 new String("readDockAudioSettings"),
                 0);
 
@@ -11576,8 +11586,8 @@ public class AudioService extends IAudioService.Stub
                 // when entering or leaving one, as well as when that setting changes.
                 updateLegacyAnalogDockConnection(dockState);
                 mDockState = dockState;
-                if (dockState == Intent.EXTRA_DOCK_STATE_LE_DESK) {
-                    config = getDockAudioForceUse(mDockState, mDockAudioMediaEnabled);
+                if (isLegacyAnalogDeskDock(dockState)) {
+                    config = getCurrentDockAudioForceUse();
                 }
                 mDeviceBroker.setForceUse_Async(AudioSystem.FOR_DOCK, config,
                         "ACTION_DOCK_EVENT intent");
