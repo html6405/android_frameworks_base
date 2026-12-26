@@ -61,6 +61,12 @@ public final class CallAudioState implements Parcelable {
     public static final int ROUTE_STREAMING     = 0x00000010;
 
     /**
+     * Internal opt-in route for the system Dialer.
+     * @hide
+     */
+    public static final int ROUTE_ANALOG_DOCK   = 0x00000020;
+
+    /**
      * Direct the audio stream through the device's earpiece or wired headset if one is
      * connected.
      */
@@ -231,7 +237,7 @@ public final class CallAudioState implements Parcelable {
      * @return String representation of the provided audio route.
      */
     public static String audioRouteToString(int route) {
-        if (route == 0 || (route & ~ROUTE_ALL) != 0x0) {
+        if (route == 0 || (route & ~(ROUTE_ALL | ROUTE_ANALOG_DOCK)) != 0x0) {
             return "UNKNOWN";
         }
 
@@ -250,6 +256,10 @@ public final class CallAudioState implements Parcelable {
         }
         if ((route & ROUTE_STREAMING) == ROUTE_STREAMING) {
             listAppend(buffer, "STREAMING");
+        }
+
+        if ((route & ROUTE_ANALOG_DOCK) != 0) {
+            listAppend(buffer, "ANALOG_DOCK");
         }
 
         return buffer.toString();

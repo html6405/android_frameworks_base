@@ -168,6 +168,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.security.cert.CertificateException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -1570,8 +1571,19 @@ public class ComputerEngine implements Computer {
                 }
             }
 
+            final boolean includeSigningInfo =
+                    (flags & PackageManager.GET_SIGNING_CERTIFICATES) != 0;
             generateFakeSignature(p).ifPresent(fakeSignature -> {
                 packageInfo.signatures = new Signature[]{fakeSignature};
+                if (includeSigningInfo) {
+                    try {
+                        packageInfo.signingInfo = new SigningInfo(new SigningDetails(
+                                new Signature[]{fakeSignature},
+                                SigningDetails.SignatureSchemeVersion.SIGNING_BLOCK_V3, null));
+                    } catch (CertificateException e) {
+                        Slog.e(TAG, "Unable to generate microG signing info", e);
+                    }
+                }
             });
 
             return packageInfo;

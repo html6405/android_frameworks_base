@@ -1809,7 +1809,7 @@ public class AudioService extends IAudioService.Stub
         mRestorableParameters.restoreAll();
 
         synchronized (mSettingsLock) {
-            final int forDock = getDockAudioForceUse(mDockState, mDockAudioMediaEnabled);
+            final int forDock = getCurrentDockAudioForceUse();
             mDeviceBroker.setForceUse_Async(AudioSystem.FOR_DOCK, forDock, "onAudioServerDied");
             sendEncodedSurroundMode(mContentResolver, "onAudioServerDied");
             sendEnabledSurroundFormats(mContentResolver, true);
@@ -2444,6 +2444,36 @@ public class AudioService extends IAudioService.Stub
                 ? AudioSystem.FORCE_ANALOG_DOCK : AudioSystem.FORCE_DIGITAL_DOCK;
     }
 
+    private void updateLegacyAnalogDockConnection(int dockState) {
+        if (!usesDynamicLegacyAnalogDock()) {
+            return;
+        }
+        final boolean wasConnected = isLegacyAnalogDeskDock(mDockState);
+        final boolean connected = isLegacyAnalogDeskDock(dockState);
+        if (wasConnected != connected) {
+            mDeviceBroker.setWiredDeviceConnectionState(
+                    new AudioDeviceAttributes(AudioSystem.DEVICE_OUT_ANLG_DOCK_HEADSET, ""),
+                    connected ? CONNECTION_STATE_CONNECTED : CONNECTION_STATE_DISCONNECTED,
+                    "ACTION_DOCK_EVENT");
+        }
+    }
+
+    private boolean isLegacyAnalogDeskDock(int dockState) {
+        return dockState == Intent.EXTRA_DOCK_STATE_LE_DESK
+                || (dockState == Intent.EXTRA_DOCK_STATE_DESK && usesDynamicLegacyAnalogDock());
+    }
+
+    private int getCurrentDockAudioForceUse() {
+        return getDockAudioForceUse(isLegacyAnalogDeskDock(mDockState)
+                ? Intent.EXTRA_DOCK_STATE_LE_DESK : mDockState, mDockAudioMediaEnabled);
+    }
+
+    private boolean usesDynamicLegacyAnalogDock() {
+        // Opted-in products declare the analog dock as a removable audio endpoint.
+        return mContext.getResources().getBoolean(
+                com.android.internal.R.bool.config_enableAnalogDockCallRoute);
+    }
+
     private void readDockAudioSettings(ContentResolver cr)
     {
         mDockAudioMediaEnabled = mSettings.getGlobalInt(
@@ -2453,7 +2483,7 @@ public class AudioService extends IAudioService.Stub
                 MSG_SET_FORCE_USE,
                 SENDMSG_QUEUE,
                 AudioSystem.FOR_DOCK,
-                getDockAudioForceUse(mDockState, mDockAudioMediaEnabled),
+                getCurrentDockAudioForceUse(),
                 new String("readDockAudioSettings"),
                 0);
 
@@ -6505,7 +6535,13 @@ public class AudioService extends IAudioService.Stub
                 Log.w(TAG, "setCommunicationDevice: invalid portID " + portId);
                 return false;
             }
-            if (!AudioDeviceBroker.isValidCommunicationDevice(device)) {
+            boolean privilegedAnalogDock = device.isSink()
+                    && device.getType() == AudioDeviceInfo.TYPE_DOCK_ANALOG
+                    && usesDynamicLegacyAnalogDock()
+                    && mContext.checkCallingOrSelfPermission(
+                            android.Manifest.permission.MODIFY_PHONE_STATE)
+                            == PackageManager.PERMISSION_GRANTED;
+            if (!privilegedAnalogDock && !AudioDeviceBroker.isValidCommunicationDevice(device)) {
                 if (!device.isSink()) {
                     throw new IllegalArgumentException("device must have sink role");
                 } else {
@@ -9868,9 +9904,10 @@ public class AudioService extends IAudioService.Stub
                 }
                 // Analog docks obey the user's dock audio setting. Refresh the force
                 // when entering or leaving one, as well as when that setting changes.
+                updateLegacyAnalogDockConnection(dockState);
                 mDockState = dockState;
-                if (dockState == Intent.EXTRA_DOCK_STATE_LE_DESK) {
-                    config = getDockAudioForceUse(mDockState, mDockAudioMediaEnabled);
+                if (isLegacyAnalogDeskDock(dockState)) {
+                    config = getCurrentDockAudioForceUse();
                 }
                 mDeviceBroker.setForceUse_Async(AudioSystem.FOR_DOCK, config,
                         "ACTION_DOCK_EVENT intent");
